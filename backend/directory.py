@@ -25,6 +25,7 @@ EMAIL_COST = Decimal("0.026")   # profile and work email in one call
 PHONE_COST = Decimal("0.208")   # added when Apollo has a mobile number
 DEFAULT_CAP = Decimal("0.50")   # Monid keys have no spend limit of their own, so the app keeps one
 STALE_DAYS = 30
+RELATIONS = ("works at", "studies at", "teaches at", "founded", "advises", "member of")
 REVEAL_WAIT = 15.0              # seconds to wait for an answer before handing back a pending phone request
 
 
@@ -92,6 +93,10 @@ class Store:
                 revealed_at TEXT NOT NULL, PRIMARY KEY (key, kind, value)
             );
             CREATE TABLE IF NOT EXISTS spend (run_id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, usd TEXT NOT NULL, at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS affiliations (
+                name_key TEXT NOT NULL, name TEXT NOT NULL, org TEXT NOT NULL, rel TEXT NOT NULL, created_at TEXT NOT NULL,
+                PRIMARY KEY (name_key, org, rel)
+            );
             CREATE TABLE IF NOT EXISTS phone_runs (run_id TEXT PRIMARY KEY, key TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL);
         """)
 
@@ -140,6 +145,18 @@ class Store:
 
     def phone_run(self, run_id: str):
         return self.db.execute("SELECT * FROM phone_runs WHERE run_id=?", (run_id,)).fetchone()
+
+    def add_affiliation(self, name: str, org: str, rel: str):
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO affiliations VALUES (?,?,?,?,?)", (norm(name), name, org, rel, now()))
+
+    def remove_affiliation(self, name: str, org: str, rel: str):
+        with self.db:
+            self.db.execute("DELETE FROM affiliations WHERE name_key=? AND org=? AND rel=?", (norm(name), org, rel))
+
+    def affiliations(self) -> list[dict]:
+        return [{"name": r["name"], "org": r["org"], "rel": r["rel"]}
+                for r in self.db.execute("SELECT name,org,rel FROM affiliations ORDER BY created_at")]
 
     def pending_phone(self, key: str):
         return self.db.execute("SELECT run_id FROM phone_runs WHERE key=? AND done=0 ORDER BY started_at DESC", (key,)).fetchone()

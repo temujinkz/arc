@@ -6,7 +6,7 @@ import { Brush } from "./Brush";
 import { useLive, liveId, slug, type LivePerson } from "./live";
 import { HalftoneLogo } from "./HalftoneLogo";
 import { Pipeline } from "./Pipeline";
-import { useDirectory, type Who } from "./directory";
+import { useAffiliations, useDirectory, type Affiliation, type Who } from "./directory";
 import { Night } from "./Night";
 import { scene } from "./scene";
 import { areaHue, dossier, kindHue, network, people as record, type GLink, type GNode, type Kind } from "./data";
@@ -75,6 +75,23 @@ function withLive(live: LivePerson[]): { nodes: GNode[]; links: GLink[] } {
   return { nodes, links };
 }
 
+// Organizations the user attached to people. A shared one becomes a hub, so two people on it are visibly linked.
+function withAffiliations(base: { nodes: GNode[]; links: GLink[] }, items: Affiliation[]): { nodes: GNode[]; links: GLink[] } {
+  const nodes = [...base.nodes], links = [...base.links];
+  const byLabel = new Map(nodes.map((n) => [n.label.toLowerCase(), n]));
+  for (const a of items) {
+    const person = byLabel.get(a.name.toLowerCase());
+    if (!person || person.kind !== "person") continue;
+    let org = byLabel.get(a.org.toLowerCase());
+    if (!org || org.kind !== "company") {
+      org = { id: `aff-${slug(a.org)}`, label: a.org, kind: "company", sub: "Added by you" };
+      nodes.push(org); byLabel.set(a.org.toLowerCase(), org);
+    }
+    if (!links.some((l) => l.source === person.id && l.target === org!.id)) links.push({ source: person.id, target: org.id, rel: a.rel });
+  }
+  return { nodes, links };
+}
+
 export function App() {
   // Links like /?person=george-gulabyan&view=list open straight to that profile or view.
   const params = new URLSearchParams(location.search);
@@ -107,7 +124,8 @@ export function App() {
   ], [live.people]);
   const dir = useDirectory(who);
 
-  const graph = useMemo(() => withLive(live.people), [live.people]);
+  const aff = useAffiliations();
+  const graph = useMemo(() => withAffiliations(withLive(live.people), aff.items), [live.people, aff.items]);
   // What gets drawn: companies and people. Role areas are shown by colour and the filter chips instead of extra nodes,
   // which keeps the lines from crossing everywhere.
   const drawn = useMemo(() => {
@@ -282,7 +300,7 @@ export function App() {
                 </div>
               )}
             </div>
-            <Profile id={selected} nodes={graph.nodes} links={graph.links} live={live.people} actions={actions} dir={dir} onSelect={select} onClose={() => select(null)} />
+            <Profile id={selected} nodes={graph.nodes} links={graph.links} live={live.people} actions={actions} dir={dir} aff={aff} onSelect={select} onClose={() => select(null)} />
           </div>
         </section>
 

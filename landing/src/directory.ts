@@ -31,8 +31,8 @@ const API = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace
 export const dirKey = (w: Who) => `${norm(w.name)}|${norm(w.company)}`;
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
-async function call(path: string, body?: unknown): Promise<unknown> {
-  const res = await fetch(API + path, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function call(path: string, body?: unknown, method = "POST"): Promise<unknown> {
+  const res = await fetch(API + path, body === undefined ? undefined : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   let data: { detail?: unknown } | null = null;
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : `The directory answered ${res.status}.`);
@@ -101,3 +101,31 @@ export function useDirectory(people: Who[]) {
 }
 
 export type Directory = ReturnType<typeof useDirectory>;
+
+// Links the user states between a person and an organization, such as "studies at Santa Clara University".
+// They are saved privately on this machine and are marked as added by you, because the research did not verify them.
+export type Affiliation = { name: string; org: string; rel: string };
+
+export function useAffiliations() {
+  const [items, setItems] = useState<Affiliation[]>([]);
+  const [relations, setRelations] = useState<string[]>(["works at", "studies at"]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = (await call("/api/directory/affiliations")) as { affiliations: Affiliation[]; relations: string[] };
+        setItems(d.affiliations); setRelations(d.relations);
+      } catch { /* the directory may be off */ }
+    })();
+  }, []);
+
+  const change = useCallback(async (a: Affiliation, method: "POST" | "DELETE") => {
+    setError("");
+    try { setItems(((await call("/api/directory/affiliations", a, method)) as { affiliations: Affiliation[] }).affiliations); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }, []);
+
+  return { items, relations, error, add: (a: Affiliation) => change(a, "POST"), remove: (a: Affiliation) => change(a, "DELETE") };
+}
+export type Affiliations = ReturnType<typeof useAffiliations>;

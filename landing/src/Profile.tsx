@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { people, type GLink, type GNode } from "./data";
 import type { LivePerson, LivePrompt } from "./live";
 import type { Tone } from "./profileData";
-import { dirKey, type Directory, type Who } from "./directory";
+import { dirKey, type Affiliations, type Directory, type Who } from "./directory";
 
 // One card layout for everything you can click: a person, a company, a role area or someone found by search.
 // Same order every time: header and status, facts, claims, sources, connections, footer. Data only, no prose.
@@ -26,6 +26,7 @@ type Card = {
   live?: LivePerson;
   lookup?: string; // name to look up, when this person has not been researched yet
   person?: Who;    // who to ask the people directory about
+  affil?: boolean; // people can be given an organization or school
 };
 
 function Swatch({ node }: { node?: GNode }) {
@@ -133,6 +134,31 @@ function ApolloSection({ person, dir }: { person: Who; dir: Directory }) {
   );
 }
 
+// "Add an affiliation": the user states that a person works or studies somewhere. Two people on the same organization are linked.
+function AffiliationForm({ name, aff, orgs }: { name: string; aff: Affiliations; orgs: string[] }) {
+  const [org, setOrg] = useState("");
+  const [rel, setRel] = useState("");
+  const mine = aff.items.filter((a) => a.name.toLowerCase() === name.toLowerCase());
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!org.trim()) return; void aff.add({ name, org: org.trim(), rel: rel || aff.relations[0] }); setOrg(""); };
+  return (
+    <section className="affil"><h4>Affiliations</h4>
+      {mine.length > 0 && (
+        <ul className="chips">{mine.map((a) => (
+          <li key={a.org + a.rel}>{a.rel} {a.org}<button aria-label={`Remove ${a.org}`} onClick={() => void aff.remove(a)}>×</button></li>
+        ))}</ul>
+      )}
+      <form onSubmit={submit}>
+        <select value={rel || aff.relations[0]} onChange={(e) => setRel(e.target.value)} aria-label="Relationship">{aff.relations.map((r) => <option key={r}>{r}</option>)}</select>
+        <input list="orgs" value={org} onChange={(e) => setOrg(e.target.value)} placeholder="Organization or school" aria-label="Organization or school" maxLength={80} />
+        <datalist id="orgs">{orgs.map((o) => <option key={o} value={o} />)}</datalist>
+        <button className="ghost" disabled={!org.trim()}>Add</button>
+      </form>
+      {aff.error && <p className="warnline">{aff.error}</p>}
+      <p className="fine">Added by you. Arc has not verified it.</p>
+    </section>
+  );
+}
+
 function build(id: string, nodes: GNode[], links: GLink[], live: LivePerson[]): Card | null {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const node = byId.get(id);
@@ -157,6 +183,7 @@ function build(id: string, nodes: GNode[], links: GLink[], live: LivePerson[]): 
       title: l.name,
       headline: working ? l.note : l.status === "complete" ? (company || `${pr?.claims.length ?? 0} claims, ${pr?.sources.length ?? 0} sources`) : l.error || "The search was stopped.",
       person: pr?.orgs[0] ? { name: l.name, company: pr.orgs[0].label } : undefined,
+      affil: true,
       badge: liveBadge()!,
       facts: [["Company", company || "Not found"], ["Sources", String(pr?.sources.length ?? l.signals)], ["Claims checked", String(pr?.claims.length ?? 0)]],
       claims: pr?.claims ?? [],
@@ -176,6 +203,7 @@ function build(id: string, nodes: GNode[], links: GLink[], live: LivePerson[]): 
       title: n.label,
       headline: p ? `${p.role}, ${p.company}` : (n.sub ?? ""),
       person: p ? { name: n.label, company: p.company } : undefined,
+      affil: true,
       badge: liveBadge() ?? { label: "From one source", tone: "mid" },
       facts: [["Role", p?.role ?? "Not known"], ["Company", p?.company ?? "Not known"], ["Area", p?.area ?? "Not known"]],
       claims: pr?.claims ?? [],
@@ -200,8 +228,8 @@ function build(id: string, nodes: GNode[], links: GLink[], live: LivePerson[]): 
   };
 }
 
-export function Profile({ id, nodes, links, live, actions, dir, onSelect, onClose }: {
-  id: string | null; nodes: GNode[]; links: GLink[]; live: LivePerson[]; actions: Actions; dir: Directory; onSelect: (id: string) => void; onClose: () => void;
+export function Profile({ id, nodes, links, live, actions, dir, aff, onSelect, onClose }: {
+  id: string | null; nodes: GNode[]; links: GLink[]; live: LivePerson[]; actions: Actions; dir: Directory; aff: Affiliations; onSelect: (id: string) => void; onClose: () => void;
 }) {
   const card = id ? build(id, nodes, links, live) : null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -249,6 +277,8 @@ export function Profile({ id, nodes, links, live, actions, dir, onSelect, onClos
           ))}</ul>
         </section>
       )}
+
+      {card.affil && <AffiliationForm name={card.title} aff={aff} orgs={nodes.filter((x) => x.kind === "company").map((x) => x.label)} />}
 
       {card.rows.length > 0 && (
         <section><h4>Connected to</h4>

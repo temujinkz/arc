@@ -2,6 +2,8 @@
 
 from urllib.parse import urlsplit
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -108,5 +110,45 @@ async def phone(run_id: str, request: Request):
             return await directory.poll_phone(store, client, run_id)
     except directory.DirectoryError as error:
         fail(error)
+    finally:
+        store.close()
+
+
+class Affiliation(BaseModel):
+    """A link the user states between a person and an organization. It is not something the research verified."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=3, max_length=120)
+    org: str = Field(min_length=2, max_length=80)
+    rel: Literal["works at", "studies at", "teaches at", "founded", "advises", "member of"]
+
+
+@router.get("/affiliations")
+async def list_affiliations(request: Request):
+    local_only(request)
+    store = directory.open_store()
+    try:
+        return {"affiliations": store.affiliations(), "relations": list(directory.RELATIONS)}
+    finally:
+        store.close()
+
+
+@router.post("/affiliations", status_code=201)
+async def add_affiliation(body: Affiliation, request: Request):
+    local_only(request)
+    store = directory.open_store()
+    try:
+        store.add_affiliation(body.name, body.org, body.rel)
+        return {"affiliations": store.affiliations()}
+    finally:
+        store.close()
+
+
+@router.delete("/affiliations")
+async def remove_affiliation(body: Affiliation, request: Request):
+    local_only(request)
+    store = directory.open_store()
+    try:
+        store.remove_affiliation(body.name, body.org, body.rel)
+        return {"affiliations": store.affiliations()}
     finally:
         store.close()

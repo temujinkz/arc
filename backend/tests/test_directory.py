@@ -185,6 +185,24 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         local = await self.client.get("/api/directory/status", headers={"origin": "http://localhost:5173"})
         self.assertEqual(local.status_code, 200)
 
+    async def test_affiliations_are_saved_listed_deduplicated_and_removed(self):
+        body = {"name": "Ada Okafor", "org": "Example University", "rel": "studies at"}
+        self.assertEqual((await self.client.post("/api/directory/affiliations", json=body)).status_code, 201)
+        await self.client.post("/api/directory/affiliations", json=body)
+        listed = (await self.client.get("/api/directory/affiliations")).json()
+        self.assertEqual(listed["affiliations"], [body])
+        removed = await self.client.request("DELETE", "/api/directory/affiliations", json=body)
+        self.assertEqual(removed.json()["affiliations"], [])
+
+    async def test_only_known_relations_are_accepted(self):
+        bad = await self.client.post("/api/directory/affiliations", json={"name": "Ada Okafor", "org": "Example University", "rel": "owns"})
+        self.assertEqual(bad.status_code, 422)
+
+    async def test_affiliations_are_refused_from_another_machine(self):
+        remote = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app, client=("203.0.113.9", 4000)), base_url="http://localhost:8010")
+        self.assertEqual((await remote.post("/api/directory/affiliations", json={"name": "Ada Okafor", "org": "Example University", "rel": "works at"})).status_code, 403)
+        await remote.aclose()
+
     def test_contact_details_cannot_reach_the_graph(self):
         source = Path(directory.__file__).read_text() + Path(directory_routes.__file__).read_text()
         for forbidden in ("graph_store", "public_profiles", "neo4j", "commit_graph"):
