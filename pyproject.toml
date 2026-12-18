@@ -1,7 +1,7 @@
 [project]
 name = "arc-engine"
 version = "0.1.0"
-description = "Add your description here"
+description = "ARC: a workspace for public professional research with sourced evidence"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

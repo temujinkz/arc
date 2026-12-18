@@ -1,6 +1,5 @@
 """Offline workbench, integrity and privacy regressions. No live model sessions."""
 
-import asyncio
 import json
 import os
 import tempfile

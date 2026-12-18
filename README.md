@@ -4,6 +4,8 @@ ARC is a workspace for public professional research.
 Collect source evidence, inspect its provenance, and explore a sourced profile through conversation, dossiers, and graphs.
 The application combines a FastAPI backend, a Next.js frontend, SQLite history and source caching, and optional Neo4j graph storage.
 
+![Hero](docs/screenshots-sample/1-arc-01-hero.png)
+
 ## Features
 
 - An evidence workbench for explicit public web, username, publication, DNS, certificate, and archive lookups.
@@ -21,7 +23,6 @@ Matching handles do not establish identity, and repeated snapshots of the same s
 
 Captured from the landing site (`landing/`) running locally. The names and companies shown are fictional placeholders swapped in for the screenshots; they are not real people or results. The sequence shows the page changing color as you scroll.
 
-![Hero](docs/screenshots-sample/1-arc-01-hero.png)
 ![People in the record (sample data)](docs/screenshots-sample/2-arc-02-people-graph.png)
 ![Every claim points back to its source (sample data)](docs/screenshots-sample/3-arc-03-claims-graph.png)
 ![How a name becomes a graph](docs/screenshots-sample/5-arc-05-pipeline-dark.png)

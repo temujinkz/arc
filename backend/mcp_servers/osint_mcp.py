@@ -15,7 +15,6 @@ import os
 import re
 from typing import Literal
 from decimal import Decimal, InvalidOperation
-from urllib.parse import urlsplit
 
 import httpx
 from apify_client import ApifyClientAsync

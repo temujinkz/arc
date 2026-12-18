@@ -8,7 +8,6 @@ import math
 import os
 import sqlite3
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import uuid4
 
 from neo4j import AsyncGraphDatabase
